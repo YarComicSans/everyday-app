@@ -1,0 +1,5 @@
+{
+  "plugins": ["./plugins/gspns-trust"],
+  "jsPackages": ["htmlparser2"],
+  "nativePackages": []
+}
