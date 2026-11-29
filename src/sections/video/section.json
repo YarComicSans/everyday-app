@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    ["expo-video", { "supportsBackgroundPlayback": true }],
+    "./plugins/video-seek-icons"
+  ],
+  "jsPackages": ["youtubei.js"],
+  "nativePackages": ["expo-video", "expo-sqlite", "expo-network"]
+}

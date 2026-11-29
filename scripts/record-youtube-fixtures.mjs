@@ -10,7 +10,7 @@
  * pin a few titles and IDs from the recording and will need updating).
  *
  * Every request YouTube.js makes is saved under
- * src/services/youtube/__fixtures__/ as <endpoint>[.<videoId>].<ext>:
+ * src/sections/video/services/youtube/__fixtures__/ as <endpoint>[.<videoId>].<ext>:
  *   sw.js_data.txt, config.json  session bootstrap
  *   search.json                 search for SEARCH_QUERY
  *   player.<id>.json            /player as the VISIONOS client
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Innertube, Log } from 'youtubei.js';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '../src/services/youtube/__fixtures__');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '../src/sections/video/services/youtube/__fixtures__');
 
 const SEARCH_QUERY = 'lofi hip hop';
 const VIDEOS = {

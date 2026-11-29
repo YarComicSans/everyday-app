@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Downloads the GSPNS test fixtures into src/services/gspns/__fixtures__ from the live site.
+ * Downloads the GSPNS test fixtures into src/sections/bus/services/gspns/__fixtures__ from the live site.
  * The folder is gitignored — this script is the only source of its contents.
  *
  *   npm run fixtures:update            # (re)download everything
@@ -32,7 +32,7 @@ const args = process.argv.slice(2);
 const ifMissing = args.includes("--if-missing");
 const outDir = resolve(
   args.find((a) => !a.startsWith("--")) ??
-    join(root, "src/services/gspns/__fixtures__"),
+    join(root, "src/sections/bus/services/gspns/__fixtures__"),
 );
 
 /** Every file this script writes. */
