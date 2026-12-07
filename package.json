@@ -43,16 +43,23 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "prestart": "node ./scripts/sections/cli.js generate",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
+    "preandroid": "node ./scripts/sections/cli.js prepare-android",
     "android": "expo run:android",
-    "ios": "expo start --ios",
+    "build:android": "node ./scripts/sections/cli.js build-android",
+    "preios": "node ./scripts/sections/cli.js generate",
+    "ios": "expo run:ios",
+    "preweb": "node ./scripts/sections/cli.js generate",
     "web": "expo start --web",
+    "prelint": "node ./scripts/sections/cli.js generate",
     "lint": "expo lint",
     "pretest": "node ./scripts/fetch-gspns-fixtures.mjs --if-missing",
     "test": "jest",
     "fixtures:update": "node ./scripts/fetch-gspns-fixtures.mjs",
-    "fixtures:youtube": "node ./scripts/record-youtube-fixtures.mjs"
+    "fixtures:youtube": "node ./scripts/record-youtube-fixtures.mjs",
+    "postinstall": "node ./scripts/sections/cli.js generate"
   },
   "private": true,
   "jest": {

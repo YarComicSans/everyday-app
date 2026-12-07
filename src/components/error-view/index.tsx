@@ -4,15 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/base/themed-text';
 import { ThemedView } from '@/base/themed-view';
 import { useTheme } from '@/hooks/use-theme';
-import { GspError } from '@/services/gspns';
 
 import { styles } from './styles';
-import type { ErrorViewProps } from './types';
+import { isRequestError, type ErrorViewProps } from './types';
 
 /** Shows a failed request as-is (status, URL, raw body) for debugging, with Retry. */
 export function ErrorView({ error, onRetry }: ErrorViewProps) {
   const theme = useTheme();
-  const gsp = error instanceof GspError ? error : null;
+  const gsp = isRequestError(error) ? error : null;
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
