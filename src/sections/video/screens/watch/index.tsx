@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { VideoView } from 'expo-video';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/base/themed-text';
@@ -35,6 +36,7 @@ export default function WatchScreen() {
     retry,
   } = useWatchSession(id, parseStartAt(t));
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   /** The toast showing; `key` changes on every pick so even the same message shows again. */
   const [toast, setToast] = useState<{ key: number; message: string } | null>(null);
 
@@ -87,7 +89,8 @@ export default function WatchScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.player}>
+      {/* iOS: the screen extends under the translucent header; on Android the header is opaque. */}
+      <View style={[styles.player, Platform.OS === 'ios' && { marginTop: headerHeight }]}>
         {status.state === 'loading' ? (
           <ActivityIndicator color="#ffffff" style={styles.loading} />
         ) : (
