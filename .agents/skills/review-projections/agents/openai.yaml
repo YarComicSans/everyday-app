@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Projections"
+  short_description: "Structural diagrams of a change with exact source navigation"

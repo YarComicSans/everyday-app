@@ -1,0 +1,3 @@
+interface:
+  display_name: "Prepare Build"
+  short_description: "Discover, validate and rerun local simulator builds"

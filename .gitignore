@@ -42,6 +42,7 @@ example
 /ios
 /android
 .claude/logs/
+/.claude/worktrees/
 
 # GSPNS test fixtures — downloaded by `npm run fixtures:update` (and `pretest` when missing)
 /src/sections/bus/services/gspns/__fixtures__/
@@ -49,3 +50,7 @@ example
 # Sections — generated from sections.json by scripts/sections (see docs/adr)
 /src/app/(*)/
 /src/sections/generated/
+
+# Local development framework execution artifacts
+/.development/runs/
+__pycache__/

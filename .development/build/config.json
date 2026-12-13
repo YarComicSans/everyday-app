@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "description": "Everyday App local simulator builds. Discovery notes: discovery.md.",
+  "watchFiles": [
+    "package.json",
+    "package-lock.json",
+    "yarn.lock",
+    "app.json",
+    "app.config.ts",
+    "plugins/**/*",
+    "src/sections/*/section.json",
+    "src/sections/*/plugins/**/*",
+    {
+      "path": "sections.json",
+      "onChange": "rediscover",
+      "reason": "The Android artifact file name is derived from the Section list."
+    },
+    {
+      "path": "scripts/sections/cli.js",
+      "onChange": "rediscover",
+      "reason": "Implements the reused build:android workflow; its behavior defines the procedure."
+    },
+    "scripts/sections/lib.js"
+  ],
+  "prerequisites": [
+    {
+      "id": "node",
+      "type": "executable",
+      "name": "node",
+      "identity": [
+        "node",
+        "--version"
+      ],
+      "message": "Node.js is required. Do not install it without user approval."
+    },
+    {
+      "id": "npm",
+      "type": "executable",
+      "name": "npm",
+      "identity": [
+        "npm",
+        "--version"
+      ]
+    },
+    {
+      "id": "node-modules",
+      "type": "path",
+      "path": "node_modules",
+      "kind": "directory",
+      "message": "Dependencies are not installed. Ask the user before running the package install."
+    }
+  ],
+  "preparation": [],
+  "platforms": {
+    "android": {
+      "description": "Release APK signed with the debug keystore and with the JS bundle embedded, via the existing npm run build:android workflow (all Sections).",
+      "watchFiles": [
+        "android/build.gradle",
+        "android/settings.gradle",
+        "android/gradle.properties",
+        "android/app/build.gradle",
+        "android/gradle/wrapper/gradle-wrapper.properties"
+      ],
+      "prerequisites": [
+        {
+          "id": "java",
+          "type": "executable",
+          "name": "java",
+          "identity": [
+            "java",
+            "-version"
+          ],
+          "message": "A JDK is required for Gradle. Do not install it without user approval."
+        },
+        {
+          "id": "android-sdk",
+          "type": "anyOf",
+          "checks": [
+            {
+              "type": "environment",
+              "name": "ANDROID_HOME"
+            },
+            {
+              "type": "path",
+              "path": "~/Library/Android/sdk",
+              "kind": "directory"
+            }
+          ],
+          "message": "Android SDK not found (ANDROID_HOME or ~/Library/Android/sdk, the default scripts/sections/cli.js uses)."
+        }
+      ],
+      "build": [
+        {
+          "id": "build-android",
+          "description": "Existing workflow: generate Section routes, re-prebuild android/ only if its native config differs, gradlew assembleRelease, copy APK to dist/android.",
+          "command": [
+            "npm",
+            "run",
+            "build:android"
+          ],
+          "timeoutSeconds": 3600,
+          "expectedOutputs": [
+            "dist/android/everyday-app-bus-video.apk"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "apk",
+          "type": "android-apk",
+          "description": "Copy produced by build:android; must equal the Gradle output for this run.",
+          "path": "dist/android/everyday-app-bus-video.apk",
+          "applicationId": "com.everydayapp",
+          "requiredAbis": [
+            "arm64-v8a"
+          ],
+          "requiredEntries": [
+            "AndroidManifest.xml",
+            "classes.dex",
+            "assets/index.android.bundle"
+          ],
+          "sameContentAs": "android/app/build/outputs/apk/release/app-release.apk",
+          "metadataFile": "android/app/build/outputs/apk/release/output-metadata.json"
+        }
+      ],
+      "runtime": {
+        "devServerRequired": false,
+        "notes": "Release build with embedded Hermes bundle; Metro is not needed. Target emulator ABI arm64-v8a (Apple Silicon host). Install/launch is Stage 2."
+      }
+    },
+    "ios": {
+      "description": "Release simulator .app with the JS bundle embedded, built from the existing prebuilt ios/ workspace with xcodebuild (all Sections, as for npm run ios).",
+      "watchFiles": [
+        "ios/Podfile",
+        "ios/Podfile.lock",
+        "ios/Podfile.properties.json",
+        "ios/.xcode.env",
+        "ios/everydayapp.xcodeproj/project.pbxproj",
+        "ios/everydayapp/Info.plist"
+      ],
+      "prerequisites": [
+        {
+          "id": "xcodebuild",
+          "type": "executable",
+          "name": "xcodebuild",
+          "identity": [
+            "xcodebuild",
+            "-version"
+          ],
+          "message": "Xcode is required. Do not install it without user approval."
+        },
+        {
+          "id": "simulator-sdk",
+          "type": "command",
+          "command": [
+            "xcrun",
+            "--sdk",
+            "iphonesimulator",
+            "--show-sdk-version"
+          ],
+          "identity": [
+            "xcrun",
+            "--sdk",
+            "iphonesimulator",
+            "--show-sdk-version"
+          ],
+          "message": "The iOS Simulator SDK is not available in the selected Xcode."
+        },
+        {
+          "id": "xcode-workspace",
+          "type": "path",
+          "path": "ios/everydayapp.xcworkspace",
+          "kind": "directory",
+          "message": "ios/ is generated (Continuous Native Generation). Regenerating it with expo prebuild changes the project's native setup; ask the user first."
+        },
+        {
+          "id": "pods-in-sync",
+          "type": "command",
+          "command": [
+            "diff",
+            "-q",
+            "ios/Podfile.lock",
+            "ios/Pods/Manifest.lock"
+          ],
+          "message": "CocoaPods sandbox is out of sync with Podfile.lock. Running pod install changes ios/Pods; ask the user first."
+        }
+      ],
+      "preparation": [
+        {
+          "id": "generate-sections",
+          "description": "Same step as the preios npm hook: all-Sections routes and registry.",
+          "command": [
+            "node",
+            "scripts/sections/cli.js",
+            "generate"
+          ],
+          "timeoutSeconds": 120,
+          "expectedOutputs": [
+            "src/sections/generated/enabled.ts"
+          ]
+        }
+      ],
+      "build": [
+        {
+          "id": "xcodebuild",
+          "description": "Release configuration for the generic iOS Simulator destination; no simulator is booted. ARCHS=arm64 matches the Apple Silicon host and avoids a second architecture build.",
+          "command": [
+            "xcodebuild",
+            "-workspace",
+            "ios/everydayapp.xcworkspace",
+            "-scheme",
+            "everydayapp",
+            "-configuration",
+            "Release",
+            "-sdk",
+            "iphonesimulator",
+            "-destination",
+            "generic/platform=iOS Simulator",
+            "-derivedDataPath",
+            "ios/build/DerivedData",
+            "ARCHS=arm64",
+            "build"
+          ],
+          "timeoutSeconds": 3600
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "app",
+          "type": "ios-simulator-app",
+          "path": "ios/build/DerivedData/Build/Products/Release-iphonesimulator/everydayapp.app",
+          "applicationId": "com.everydayapp",
+          "requiredArchs": [
+            "arm64"
+          ],
+          "requiredEntries": [
+            "Info.plist",
+            "main.jsbundle"
+          ]
+        }
+      ],
+      "runtime": {
+        "devServerRequired": false,
+        "notes": "Release build with embedded main.jsbundle; Metro is not needed. Built for arm64 simulators. Install/launch is Stage 2."
+      }
+    }
+  },
+  "execution": {
+    "concurrentPlatforms": false,
+    "concurrencyReason": "Not established as safe: both builds run Metro/expo export:embed over the same generated src/ routes and shared Metro cache, and build:android may re-run prebuild and regenerate routes."
+  },
+  "validation": {
+    "android": {
+      "default": {
+        "fingerprint": "b3f08950726bcc782f8f9a088c1d6a2b2502c28cb5324a7a65aa82962a2224c2",
+        "procedureHash": "cf7ef41ba67d1e255925cde94e928c4ce96a5c0ae1253593427a1934d98b4ad5",
+        "inputs": {
+          "android/app/build.gradle": "ed282fc8532d33cea192f9432742060f90880f62df91a75eda6329d764ac4380",
+          "android/build.gradle": "75a5f5c454dde7aa9b2f5ba030dd8c82606b778acd037156057b111a0616b344",
+          "android/gradle.properties": "41d98fe06dbaf94eba443646a22989eb5cbde71e8e87f0d3c5414c2d63e0f04c",
+          "android/gradle/wrapper/gradle-wrapper.properties": "70fa201501995e6f45c0c475def71093f8115849344c48322ca997cfddba8534",
+          "android/settings.gradle": "a6eea1fb16f428bb22d7991247160baa87929fefd7d7101f0475bdb48e4245e1",
+          "app.config.ts": "dc34da98c2fd63441d7b7f0d6bdd4fdaf5e81e4a27a7f6f8ca9f240b08fb013d",
+          "app.json": "8d02769dbcead65a2f853cf06628256de93997cfbf2926faeb10c08e91f21f82",
+          "glob:plugins/**/*": "31a51057331ac34f4f802b5e280235d36f61e3e7a0ada58fe3508732642c18be",
+          "glob:src/sections/*/plugins/**/*": "46b623f28dfa7d7819ddc7e3f87f5002680e5417917dbb5b1a0e8021c560e78f",
+          "glob:src/sections/*/section.json": "2d952dc3724bdaed5090295c35a7e7ebd78182a80b09287dcb5a7bc6cae80d03",
+          "package-lock.json": "b0912c30dbc2da79893405f4994c86085bad0fed3ee2a047fdc402044fc53e22",
+          "package.json": "27153bfa4ad3df3b1297556de94a61b0d491c615b443aed2789e38d09a082f74",
+          "plugins/autolinking-exclude/index.js": "140dd40593d916adbde431a646ae080f58c412721dde3b530ec0ad57a8cfc133",
+          "scripts/sections/cli.js": "79e2f31d5ae651bb27d061fe59d8b340e2709578398fd087da9df4bae4646355",
+          "scripts/sections/lib.js": "0fc94ad39ec36b1e3fd77e50ec4c4c7b4e156e4c481819684f7174932fbdf971",
+          "sections.json": "22502a17917db01e039e2e6063be457a9cd5d9c5fa396bd7e50377f641358344",
+          "src/sections/bus/plugins/gspns-trust/index.js": "cb84a6a9802bf62b50b4caa7cccb1535969c9dc38675998aca833bd3561ceb76",
+          "src/sections/bus/plugins/gspns-trust/sectigo_public_server_authentication_root_r46.pem": "7eaaf8c5047d5dbb4f3d7f173318ee936b09da4f0ceb5f3beb45c277480836eb",
+          "src/sections/bus/section.json": "1ce03340f750d2df8f53229658776935ecd4f252e48f9fc5b9817763205d8f66",
+          "src/sections/video/plugins/video-seek-icons/index.js": "f64b72291726b5b0a215d8a85d2f7558acba36691f81335d64645c091fe699d4",
+          "src/sections/video/section.json": "24739ceb9c1deab3799128eb47ac53199284533052aac6ca0bac112ab78c1bc6",
+          "yarn.lock": "c1af608a76576bf0234f942decd46456681fccd589b96cdb603e1a3bb4050dd6"
+        },
+        "toolchain": {
+          "node": "v24.21.0",
+          "npm": "11.19.0",
+          "java": "openjdk version \"17.0.20.1\" 2026-08-18 LTS\nOpenJDK Runtime Environment Zulu17.68+203-CA (build 17.0.20.1+1-LTS)\nOpenJDK 64-Bit Server VM Zulu17.68+203-CA (build 17.0.20.1+1-LTS, mixed mode, sharing)"
+        },
+        "runId": "stage1-validate-1",
+        "validatedAt": "2026-12-09T08:59:10.830Z",
+        "applicationId": "com.everydayapp",
+        "artifacts": [
+          {
+            "id": "apk",
+            "type": "android-apk",
+            "sourcePath": "dist/android/everyday-app-bus-video.apk"
+          }
+        ]
+      }
+    },
+    "ios": {
+      "default": {
+        "fingerprint": "990288814644299762df90efd05324c9f4b0d2da3c5418fb7d26da5b87a32ed9",
+        "procedureHash": "846b63261737c040ba23e07ec9eb1571c6a1616587a25037a2cc132253a10e2c",
+        "inputs": {
+          "app.config.ts": "dc34da98c2fd63441d7b7f0d6bdd4fdaf5e81e4a27a7f6f8ca9f240b08fb013d",
+          "app.json": "8d02769dbcead65a2f853cf06628256de93997cfbf2926faeb10c08e91f21f82",
+          "glob:plugins/**/*": "31a51057331ac34f4f802b5e280235d36f61e3e7a0ada58fe3508732642c18be",
+          "glob:src/sections/*/plugins/**/*": "46b623f28dfa7d7819ddc7e3f87f5002680e5417917dbb5b1a0e8021c560e78f",
+          "glob:src/sections/*/section.json": "2d952dc3724bdaed5090295c35a7e7ebd78182a80b09287dcb5a7bc6cae80d03",
+          "ios/.xcode.env": "3c02dca07775b31ce4e77dfb3bb660d7c6e577474d65a6216f1ea9bef54e1ca6",
+          "ios/Podfile": "ccc6867728560f042db08868eac4dcba17d232f0a1035246a6a4b62b127f9c74",
+          "ios/Podfile.lock": "cd3c80a1105c57153e0ce8df7d32c5f3fd124353ec5c834665433d6ba2a7183f",
+          "ios/Podfile.properties.json": "ab1cd9af09e6750049309bdc32fc06382b27b313d622d103713ca1f511a22e86",
+          "ios/everydayapp.xcodeproj/project.pbxproj": "8c8b65faade8b823863ed4da18cbe3b75a45e65fc417e263ce9fe993562af784",
+          "ios/everydayapp/Info.plist": "8197a0eedc109f985a643f4f06517c32795a28801e6e0250b93ecc2e173dd6f5",
+          "package-lock.json": "b0912c30dbc2da79893405f4994c86085bad0fed3ee2a047fdc402044fc53e22",
+          "package.json": "27153bfa4ad3df3b1297556de94a61b0d491c615b443aed2789e38d09a082f74",
+          "plugins/autolinking-exclude/index.js": "140dd40593d916adbde431a646ae080f58c412721dde3b530ec0ad57a8cfc133",
+          "scripts/sections/cli.js": "79e2f31d5ae651bb27d061fe59d8b340e2709578398fd087da9df4bae4646355",
+          "scripts/sections/lib.js": "0fc94ad39ec36b1e3fd77e50ec4c4c7b4e156e4c481819684f7174932fbdf971",
+          "sections.json": "22502a17917db01e039e2e6063be457a9cd5d9c5fa396bd7e50377f641358344",
+          "src/sections/bus/plugins/gspns-trust/index.js": "cb84a6a9802bf62b50b4caa7cccb1535969c9dc38675998aca833bd3561ceb76",
+          "src/sections/bus/plugins/gspns-trust/sectigo_public_server_authentication_root_r46.pem": "7eaaf8c5047d5dbb4f3d7f173318ee936b09da4f0ceb5f3beb45c277480836eb",
+          "src/sections/bus/section.json": "1ce03340f750d2df8f53229658776935ecd4f252e48f9fc5b9817763205d8f66",
+          "src/sections/video/plugins/video-seek-icons/index.js": "f64b72291726b5b0a215d8a85d2f7558acba36691f81335d64645c091fe699d4",
+          "src/sections/video/section.json": "24739ceb9c1deab3799128eb47ac53199284533052aac6ca0bac112ab78c1bc6",
+          "yarn.lock": "c1af608a76576bf0234f942decd46456681fccd589b96cdb603e1a3bb4050dd6"
+        },
+        "toolchain": {
+          "node": "v24.21.0",
+          "npm": "11.19.0",
+          "xcodebuild": "Xcode 26.4\nBuild version 17E192",
+          "simulator-sdk": "26.4"
+        },
+        "runId": "stage1-validate-1",
+        "validatedAt": "2026-12-09T08:59:10.830Z",
+        "applicationId": "com.everydayapp",
+        "artifacts": [
+          {
+            "id": "app",
+            "type": "ios-simulator-app",
+            "sourcePath": "ios/build/DerivedData/Build/Products/Release-iphonesimulator/everydayapp.app"
+          }
+        ]
+      }
+    }
+  }
+}
