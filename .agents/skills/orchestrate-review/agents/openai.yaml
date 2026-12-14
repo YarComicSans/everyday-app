@@ -1,0 +1,3 @@
+interface:
+  display_name: "Orchestrate Review"
+  short_description: "Prepare one validated code review workspace from four review stages"
