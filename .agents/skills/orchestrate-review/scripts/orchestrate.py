@@ -214,7 +214,8 @@ def execute_stage(root,run,inputs,stage,a):
                                "--spec",str(run/"spec.md"),"--folder",str(folder/"context"),
                                "--source-revision",inputs["head"],"--source-path",spec)
                 if a.ai:cmd+=["--ai"]
-                if a.codex:cmd+=["--codex",a.codex]
+                if getattr(a,"context_provider",None):cmd+=["--provider",a.context_provider]
+                if a.codex and getattr(a,"context_provider",None)!="claude":cmd+=["--codex",a.codex]
             elif stage=="projections":
                 cmd=python_cmd("review-projections","pipeline.py","run",*common,"--spec",spec,"--no-open","--timeout",str(a.model_timeout),"--parallel","2")
                 if not a.ai:cmd+=["--deterministic-only"]
@@ -314,7 +315,7 @@ def main():
         if mode=="run":
             for k in ("base","head","policy","spec-path"):q.add_argument("--"+k,required=True)
             q.add_argument("--manifest",type=Path);q.add_argument("--ai",action="store_true");q.add_argument("--native",action="store_true")
-            q.add_argument("--codex");q.add_argument("--model-timeout",type=int,default=180);q.add_argument("--stage-timeout",type=int,default=1800)
+            q.add_argument("--codex");q.add_argument("--context-provider",choices=("claude","codex"));q.add_argument("--model-timeout",type=int,default=180);q.add_argument("--stage-timeout",type=int,default=1800)
             q.add_argument("--parallel",type=int,default=2);q.add_argument("--no-open",action="store_true")
             for stage in STAGES:q.add_argument("--reuse-"+stage)
     a=p.parse_args();root=a.root.resolve(strict=True)

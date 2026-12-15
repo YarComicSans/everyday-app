@@ -5,6 +5,10 @@ description: Convert a software task specification, Jira ticket, or supplied tas
 
 # Human Context Builder
 
+## Provider selection
+
+When invoked from Claude Code, explicitly pass `--provider claude`; from Codex pass `--provider codex`. Respect an explicit user override. For Human Context workers only, the shared runner otherwise uses `EVERYDAY_AI_PROVIDER`, then the invoking CLI environment, then Claude as the default. Do not silently fall back to a different provider. Existing Codex artifacts remain valid. `--codex PATH` remains the legacy Codex executable override.
+
 ## Purpose
 
 Help a developer or reviewer switching between tasks quickly recover the mental model: what changes, how it behaves, and where its boundaries are. Use a visual-first quick context view, followed by expandable full requirements. The reader should not have to reconstruct the main interaction, lifecycle or timing from paragraphs, contact the agent, or open the original task materials.

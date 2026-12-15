@@ -7,6 +7,12 @@ description: Prepare one integrated human code-review workspace by orchestrating
 
 Use the four existing review-preparation skills in one workflow. Their results remain independently inspectable, with the original report interactions and evidence. Never replace actual findings with an invented overall verdict.
 
+## Provider selection
+
+When invoked from Claude Code, explicitly pass `--context-provider claude`; from Codex pass `--context-provider codex`. Respect an explicit user override. For Human Context workers only, the shared runner otherwise uses `EVERYDAY_AI_PROVIDER`, then the invoking CLI environment, then Claude as the default. Do not silently fall back to a different provider. Existing Codex artifacts remain valid. `--codex PATH` remains the legacy Codex executable override.
+
+This flag selects only Human Context workers; it does not migrate the projections or standards provider.
+
 ## Inputs
 
 Resolve the repository root, base and head revisions, trusted coding-standards policy revision, and an explicit Markdown/text specification committed at head. The specification is the shared authority; do not read a dirty working-tree copy. Optionally accept an explicit local screenshot/video manifest following the review-assets contract. Never select an implicit latest run or fetch attachments.

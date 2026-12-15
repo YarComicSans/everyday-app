@@ -91,6 +91,19 @@ class OrchestrationTests(unittest.TestCase):
         with self.assertRaises((ValueError,subprocess.SubprocessError)):
             o.verify_stage(self.root,self.run,bad,"context","canonical-context")
 
+    def test_context_provider_forwarding_is_scoped(self):
+        a=SimpleNamespace(reuse_context=None,reuse_standards=None,ai=True,native=False,
+                          codex="/legacy/codex",context_provider="claude",stage_timeout=30)
+        with patch.object(o,"call") as call, patch.object(o,"verify_stage",return_value={"status":"complete"}):
+            self.assertEqual(o.execute_stage(self.root,self.run,self.inputs,"context",a)["status"],"complete")
+            cmd=call.call_args.args[0]
+            self.assertEqual(cmd[cmd.index("--provider")+1],"claude")
+            self.assertNotIn("--codex",cmd)
+            self.assertEqual(o.execute_stage(self.root,self.run,self.inputs,"standards",a)["status"],"complete")
+            cmd=call.call_args.args[0]
+            self.assertNotIn("--provider",cmd)
+            self.assertEqual(cmd[cmd.index("--codex")+1],"/legacy/codex")
+
     def test_context_quote_validation(self):
         draft={"title":"Feature","sections":[{"title":"Expected behavior","layout":"rules",
                   "items":[{"label":"State","text":"Keep state local.","evidence":[{"start":3,"end":3,"quote":"Keep state local."}]}]}]}

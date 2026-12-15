@@ -5,14 +5,11 @@ import copy
 import hashlib
 from html import escape
 import json
-import os
 from pathlib import Path
 import re
-import shutil
-import signal
-import subprocess
-import tempfile
-import time
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"lib"))
+import model_workers as mw
 
 HERE=Path(__file__).resolve().parent
 SKILL=HERE.parent
@@ -82,34 +79,9 @@ def validate_audit(a):
     return a
 
 def worker(exe,folder,name,prompt,schema):
-    """Independent read-only Codex session, no implementation worktree context."""
-    p=folder/(name+".prompt.txt");p.write_text(prompt,encoding="utf-8")
-    sc=folder/(name+".schema.json");write(sc,schema)
-    output=folder/(name+".json");out=folder/(name+".stdout");err=folder/(name+".stderr")
-    args=[exe,"exec","--sandbox","read-only","--skip-git-repo-check","--color","never","--json","--output-schema",str(sc),"-o",str(output),"-"]
-    started=time.monotonic();status="finished";code=None
-    with tempfile.TemporaryDirectory(prefix="human-context-") as temp, p.open("rb") as inp,out.open("xb") as stdout,err.open("xb") as stderr:
-        try:
-            proc=subprocess.Popen(args,cwd=temp,stdin=inp,stdout=stdout,stderr=stderr,start_new_session=True)
-            while proc.poll() is None:
-                if time.monotonic()-started>180 or max(out.stat().st_size,err.stat().st_size)>16*1024*1024:
-                    status="bounded stop";os.killpg(proc.pid,signal.SIGKILL);break
-                time.sleep(.15)
-            code=proc.wait()
-        except OSError as exc:
-            status="unavailable";stderr.write(str(exc).encode())
-    meta={"execution":status,"exit_code":code,"seconds":round(time.monotonic()-started,3),
-          "files":[record(folder,x) for x in (p,sc,out,err)],"session_id":None}
-    if output.is_file() and not output.is_symlink():meta["output"]=record(folder,output)
-    for line in out.read_text(errors="replace").splitlines():
-        try:
-            ev=json.loads(line)
-            if ev.get("type")=="thread.started":meta["session_id"]=ev.get("thread_id")
-        except ValueError:pass
-    if code==0 and status=="finished" and meta.get("output") and meta["session_id"]:
-        try:return meta,read(output)
-        except (ValueError,OSError):pass
-    return meta,None
+    """Independent source-only worker; legacy executable arguments mean Codex."""
+    selected=exe if isinstance(exe,mw.Worker) else mw.select_worker(codex=exe)
+    return mw.execute(selected,folder,name,prompt,schema,record=record,write=write)
 
 def evidence_worker(folder,meta):
     for r in meta["files"]:checked(folder,r)
@@ -120,9 +92,11 @@ def completed_worker(folder,meta):
     evidence_worker(folder,meta)
     require(meta["execution"]=="finished" and meta["exit_code"]==0 and meta["session_id"],"Worker incomplete")
     stdout=next(r for r in meta["files"] if r["path"].endswith(".stdout"))
-    events=[json.loads(x) for x in checked(folder,stdout).read_text().splitlines() if x.strip()]
-    require(any(x.get("type")=="thread.started" and x.get("thread_id")==meta["session_id"] for x in events),"Worker session not evidenced")
-    return read(checked(folder,meta["output"]))
+    output=read(checked(folder,meta["output"]))
+    sid,payload=mw.parse_result(meta.get("provider","codex"),checked(folder,stdout).read_text(),output)
+    require(sid==meta["session_id"] and payload==output,"Worker session or output not evidenced")
+    return output
+
 
 def inline(text):
     # Plain text with a narrowly scoped, safe inline code presentation.
@@ -167,7 +141,7 @@ def draft_prompt(packet,previous=None,issues=None):
           "Inventory all distinct material requirements internally. Deliver a self-contained concise human briefing. "
           "Use a visual only if the relationship is genuinely helpful: flow for user steps with the result of each action in the SAME step; rules for conditions/outcomes; comparison for alternatives; timeline only for ordered time stages; constraints for distinct platform/technical limits; text otherwise. "
           "Do not include detailed test procedures as product requirements or a separate verification section. Integrate observable acceptance conditions (including timing tolerance, screen-off and native control clearance) into their relevant behavior or constraint. Preserve meaningful pure-logic testability decisions without bare rule numbers. Use explicit out-of-scope statements when specified, including exclusions that overlap a behavior rule. Preserve exact UI copy, conditions, numbers, exceptions, negative requirements and documented decisions. "
-          "Avoid generic intros, repeated facts, speculative rationale and AI filler. Exact verbatim one-based source line citations for every item. "
+          "Avoid generic intros, repeated facts, speculative rationale and AI filler. Exact verbatim one-based inclusive source line citations for every item. Each quote must equal the entire source line text (or consecutive complete lines joined by newline), including Markdown list numbers, hyphens, indentation, punctuation and formatting; never quote only the sentence or strip Markdown prefixes. Copy the text values from the numbered source packet literally. "
           "All important facts must be visible without interaction. Return only structured JSON.\nQUALITY:\n"+rules+"\nSPECIFICATION:\n"+packet)
     if previous is not None or issues:
         text+="\nREPAIR: Correct every issue below, preserving all valid content and requirements. Recheck the complete specification. Do not merely delete a problematic condition.\nISSUES:\n"+json.dumps(issues,ensure_ascii=False)+"\nPREVIOUS DRAFT:\n"+json.dumps(previous,ensure_ascii=False)
@@ -180,7 +154,7 @@ def audit_prompt(packet,draft):
             "A clearly labeled, source-scoped observable acceptance condition is not a product requirement or a detailed test procedure; preserve the exact limits of such evidence rather than generalizing it. Do not treat stylistic preferences or different but faithful phrasing as material defects. Approve only if no material problems remain. For rejection list specific actionable corrections with the exact item label and source lines, not a rewrite. "
             "Return JSON only. SPECIFICATION:\n"+packet+"\nNORMALIZED DRAFT:\n"+json.dumps(draft,ensure_ascii=False))
 
-def build(spec,folder,ai,codex=None,source=None,attempt_limit=1):
+def build(spec,folder,ai,codex=None,source=None,attempt_limit=1,provider=None,worker_executable=None):
     require(0<len(spec.encode())<=100000 and "\0" not in spec,"Unsupported specification")
     require(not folder.is_symlink(),"Unsafe output directory")
     folder=folder.resolve();folder.mkdir(exist_ok=False)
@@ -188,7 +162,7 @@ def build(spec,folder,ai,codex=None,source=None,attempt_limit=1):
     result={"version":2,"status":"partial","reason":"AI context not requested","source":source or {"kind":"supplied-text"},"spec":record(folder,folder/"spec.md"),"attempts":[],"selected":None}
     draft=None;previous=None;issues=None;used=set()
     if ai:
-        exe=codex or shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+        exe=mw.select_worker(provider,codex=codex,executable=worker_executable)
         packet=prompt_packet(spec)
         for number in range(1,attempt_limit+1):
             print(f"Context: draft attempt {number}/{attempt_limit}",flush=True)
@@ -270,14 +244,14 @@ def main():
     for mode in ("run","validate"):
         q=sub.add_parser(mode);q.add_argument("--spec",type=Path,required=True);q.add_argument("--folder",type=Path,required=True)
         q.add_argument("--source-revision");q.add_argument("--source-path")
-        if mode=="run":q.add_argument("--ai",action="store_true");q.add_argument("--codex")
+        if mode=="run":q.add_argument("--ai",action="store_true");q.add_argument("--codex");q.add_argument("--provider",choices=mw.PROVIDERS);q.add_argument("--worker-executable")
     a=p.parse_args();require(bool(a.source_revision)==bool(a.source_path),"Supply both source identity fields or neither")
     data=a.spec.read_bytes();require(0<len(data)<=100000 and b"\0" not in data,"Unsupported specification")
     spec=data.decode("utf-8")
     source={"kind":"git","revision":a.source_revision,"path":a.source_path} if a.source_revision else {"kind":"supplied-text"}
     if a.mode=="run":
         from visual_briefing import build as build_visual
-        result=build_visual(spec,a.folder,a.ai,a.codex,source)
+        result=build_visual(spec,a.folder,a.ai,a.codex,source,a.provider,a.worker_executable)
     else:result=verify(a.folder,spec,source)
     print(json.dumps(result,ensure_ascii=False))
 if __name__=="__main__":

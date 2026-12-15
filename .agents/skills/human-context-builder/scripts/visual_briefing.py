@@ -109,7 +109,7 @@ def verify(folder,spec,source=None,depth=0):
     b.require(b.checked(folder,r["report"]).read_text()==expected,"Visual report differs")
     return r
 
-def enhance(previous,folder,spec,source,codex=None,plan_file=None):
+def enhance(previous,folder,spec,source,codex=None,plan_file=None,provider=None,worker_executable=None):
     old=b.verify(previous,spec,source)
     b.require(old["status"]=="complete" and old["version"] in (2,3),"Need approved content before visual composition")
     draft=b.read(b.checked(previous,old["briefing"]))
@@ -121,7 +121,7 @@ def enhance(previous,folder,spec,source,codex=None,plan_file=None):
     r={"version":4,"status":"partial","reason":"Visual presentation not approved","source":source,
        "spec":b.record(folder,folder/"spec.md"),"prior":b.record(folder,folder/"prior/result.json"),
        "briefing":b.record(folder,folder/"briefing.json")}
-    exe=codex or shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+    exe=b.mw.select_worker(provider,codex=codex,executable=worker_executable)
     packet=json.dumps(draft,ensure_ascii=False);plan=None
     try:
         if plan_file:
@@ -157,24 +157,24 @@ def enhance(previous,folder,spec,source,codex=None,plan_file=None):
     verify(folder,spec,source)
     return r
 
-def build(spec,folder,ai,codex,source):
-    if not ai:return b.build(spec,folder,False,codex,source)
+def build(spec,folder,ai,codex,source,provider=None,worker_executable=None):
+    if not ai:return b.build(spec,folder,False,codex,source,provider=provider,worker_executable=worker_executable)
     b.require(not folder.exists() and not folder.is_symlink(),"Output already exists")
     with tempfile.TemporaryDirectory(prefix="context-base-",dir=folder.parent) as temp:
         base=Path(temp)/"base"
-        r=b.build(spec,base,True,codex,source)
+        r=b.build(spec,base,True,codex,source,provider=provider,worker_executable=worker_executable)
         if r["status"]!="complete":
             shutil.move(str(base),str(folder));return r
-        return enhance(base,folder,spec,source,codex)
+        return enhance(base,folder,spec,source,codex,provider=provider,worker_executable=worker_executable)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--previous",type=Path,required=True);p.add_argument("--folder",type=Path,required=True)
     p.add_argument("--spec",type=Path,required=True);p.add_argument("--source-revision",required=True);p.add_argument("--source-path",required=True)
-    p.add_argument("--plan",type=Path);p.add_argument("--codex")
+    p.add_argument("--plan",type=Path);p.add_argument("--codex");p.add_argument("--provider",choices=b.mw.PROVIDERS);p.add_argument("--worker-executable")
     a=p.parse_args()
     try:
-        r=enhance(a.previous,a.folder,a.spec.read_bytes().decode(),{"kind":"git","revision":a.source_revision,"path":a.source_path},a.codex,a.plan)
+        r=enhance(a.previous,a.folder,a.spec.read_bytes().decode(),{"kind":"git","revision":a.source_revision,"path":a.source_path},a.codex,a.plan,a.provider,a.worker_executable)
         print(json.dumps({"status":r["status"],"reason":r["reason"]},ensure_ascii=False))
     except (ValueError,OSError,KeyError,TypeError) as exc:
         print(json.dumps({"status":"blocked","reason":str(exc)}),file=sys.stderr);sys.exit(2)

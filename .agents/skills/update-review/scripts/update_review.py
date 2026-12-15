@@ -103,7 +103,8 @@ def update(root,run,a,assessment,prior):
             cmd=o.python_cmd("human-context-builder","repair_briefing.py","--previous",str(previous),
                              "--folder",str(child/"context"),"--spec",str(o.safe(run,"spec.md")),
                              "--source-revision",new["head"],"--source-path",new["spec"]["path"])
-            if a.codex:cmd+=["--codex",a.codex]
+            if getattr(a,"context_provider",None):cmd+=["--provider",a.context_provider]
+            if a.codex and getattr(a,"context_provider",None)!="claude":cmd+=["--codex",a.codex]
             if explicit:cmd+=["--patch-file",str(explicit.resolve(strict=True))]
             try:
                 o.call(cmd,root,child/"repair.log",900)
@@ -131,6 +132,7 @@ def update(root,run,a,assessment,prior):
     if a.ai:cmd+=["--ai"]
     if a.native:cmd+=["--native"]
     if a.codex:cmd+=["--codex",a.codex]
+    if getattr(a,"context_provider",None):cmd+=["--context-provider",a.context_provider]
     for key,value in chosen.items():cmd+=["--reuse-"+key,value]
     print("Update plan:",json.dumps(work,ensure_ascii=False),flush=True)
     subprocess.run(cmd,cwd=root,check=True)
@@ -148,7 +150,7 @@ def main():
         group=q.add_mutually_exclusive_group();group.add_argument("--manifest",type=Path);group.add_argument("--no-manifest",action="store_true")
         if mode=="update":
             q.add_argument("--run-id",required=True);q.add_argument("--ai",action="store_true");q.add_argument("--native",action="store_true")
-            q.add_argument("--codex");q.add_argument("--context-patch",type=Path);q.add_argument("--no-open",action="store_true")
+            q.add_argument("--codex");q.add_argument("--context-provider",choices=("claude","codex"));q.add_argument("--context-patch",type=Path);q.add_argument("--no-open",action="store_true")
             for key in o.STAGES:q.add_argument("--reuse-"+key)
     a=p.parse_args();root=a.root.resolve(strict=True)
     o.require(o.git(root,"rev-parse","--show-toplevel").decode().strip()==str(root),"Explicit repository root required")

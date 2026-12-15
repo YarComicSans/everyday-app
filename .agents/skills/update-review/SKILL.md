@@ -7,6 +7,12 @@ description: Check an explicitly identified existing integrated code review for 
 
 Use this skill after review preparation when inputs changed, review coverage is incomplete, or the user requests a recheck. The report is read-only; the skill owns execution. Do not infer the latest run. Ask for an explicit review identity only if it cannot be resolved from context.
 
+## Provider selection
+
+When invoked from Claude Code, explicitly pass `--context-provider claude`; from Codex pass `--context-provider codex`. Respect an explicit user override. For Human Context workers only, the shared runner otherwise uses `EVERYDAY_AI_PROVIDER`, then the invoking CLI environment, then Claude as the default. Do not silently fall back to a different provider. Existing Codex artifacts remain valid. `--codex PATH` remains the legacy Codex executable override.
+
+This flag selects only Human Context workers; it does not migrate the projections or standards provider.
+
 ## Assess
 
 ```sh

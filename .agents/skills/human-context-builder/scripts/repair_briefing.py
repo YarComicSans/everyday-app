@@ -133,7 +133,7 @@ def verify(folder,spec,source=None,depth=0):
     b.require(b.checked(folder,r["report"]).read_text()==b.render(spec,approved,r["reason"]),"Report differs")
     return r
 
-def repair(previous,folder,spec,source,codex=None,patch_file=None):
+def repair(previous,folder,spec,source,codex=None,patch_file=None,provider=None,worker_executable=None):
     previous=previous.resolve();b.require(not folder.exists() and not folder.is_symlink(),"Output already exists")
     old=b.verify(previous,spec,source)
     draft,issues=latest(previous,old)
@@ -143,7 +143,7 @@ def repair(previous,folder,spec,source,codex=None,patch_file=None):
     (folder/"spec.md").write_bytes(spec.encode())
     r={"version":3,"status":"partial","reason":"Repair not approved","source":source,"spec":b.record(folder,folder/"spec.md"),
        "prior":b.record(folder,folder/"prior/result.json"),"attempts":[],"selected":None}
-    exe=codex or shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+    exe=b.mw.select_worker(provider,codex=codex,executable=worker_executable)
     packet=b.prompt_packet(spec);approved=None;used=set()
     for n in range(1,MAX_PATCHES+1):
         document=b.read(patch_file) if n==1 and patch_file else None
@@ -165,7 +165,7 @@ def repair(previous,folder,spec,source,codex=None,patch_file=None):
                     "Return one replacement ITEM for each specified section/item index. Do not add or remove items, change other sections, or alter their content. "
                     "Keep original labels unless feedback requires a change. Preserve every valid condition, exact UI text and citations. "
                     "Use the whole draft as read-only context to avoid duplication. Only correct the named issues. "
-                    "For each replacement use exact verbatim source citations with one-based inclusive lines. Return JSON only.\nSPEC:\n"+packet+
+                    "For each replacement use exact verbatim source citations with one-based inclusive lines. Copy the entire source line text, including Markdown list markers, numbers and indentation; for multiple lines join the complete text values with newline. Return JSON only.\nSPEC:\n"+packet+
                     "\nTARGETS:\n"+json.dumps(selected,ensure_ascii=False)+"\nREAD-ONLY FULL DRAFT:\n"+json.dumps(draft,ensure_ascii=False))
             if document is not None:
                 normalized,repairs=patched,patch_repairs
@@ -194,10 +194,10 @@ def repair(previous,folder,spec,source,codex=None,patch_file=None):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--previous",type=Path,required=True);p.add_argument("--folder",type=Path,required=True)
-    p.add_argument("--spec",type=Path,required=True);p.add_argument("--source-revision",required=True);p.add_argument("--source-path",required=True);p.add_argument("--codex");p.add_argument("--patch-file",type=Path)
+    p.add_argument("--spec",type=Path,required=True);p.add_argument("--source-revision",required=True);p.add_argument("--source-path",required=True);p.add_argument("--codex");p.add_argument("--provider",choices=b.mw.PROVIDERS);p.add_argument("--worker-executable");p.add_argument("--patch-file",type=Path)
     a=p.parse_args()
     try:
-        r=repair(a.previous,a.folder,a.spec.read_bytes().decode(),{"kind":"git","revision":a.source_revision,"path":a.source_path},a.codex,a.patch_file)
+        r=repair(a.previous,a.folder,a.spec.read_bytes().decode(),{"kind":"git","revision":a.source_revision,"path":a.source_path},a.codex,a.patch_file,a.provider,a.worker_executable)
         print(json.dumps({"status":r["status"],"reason":r["reason"]},ensure_ascii=False))
     except (ValueError,OSError,KeyError,TypeError) as e:
         print(json.dumps({"status":"blocked","reason":str(e)}),file=sys.stderr);sys.exit(2)
