@@ -26,6 +26,13 @@ import {
 } from '@/sections/video/services/youtube';
 
 import { isRealEnd, isSaveDue, playbackError, recoveryAfter, streamFailureOutcome, type Recovery } from './helpers';
+import { deadlineFor, sleepTimerTick, type RunningSleepTimer } from './sleep-timer';
+
+/** A running Sleep Timer, for the Video it was set on. */
+type SleepTimer = RunningSleepTimer & { videoId: string };
+
+/** How often the Sleep Timer is also checked by a JS timer, which only runs in the foreground. */
+const SLEEP_TIMER_CHECK_MS = 1000;
 
 export type WatchStatus =
   | { state: 'loading' }
@@ -44,6 +51,10 @@ export type WatchSession = {
   upNext: VideoSummary | null;
   qualityMode: QualityMode;
   setQualityMode: (mode: QualityMode) => void;
+  /** The running Sleep Timer, or null when it is Off. */
+  sleepTimer: RunningSleepTimer | null;
+  /** Starts the Sleep Timer from `minutes` (restarting it if running), or turns it Off with null. */
+  setSleepTimer: (minutes: number | null) => void;
   retry: () => void;
 };
 
@@ -55,8 +66,12 @@ function screenSize(): ScreenSize {
 
 /**
  * One Watch page's playback: loads the Video, plays it from `startAt ?? resumeAt(videoId)`,
- * keeps History and the Resume Position current, and applies the Quality Mode.
+ * keeps History and the Resume Position current, and applies the Quality Mode and the Sleep Timer.
  * The player is released when the page unmounts, which stops playback.
+ *
+ * Sleep Timer: it belongs to this page and this Video, so a new page or another Video starts Off.
+ * It is checked on every player event (time updates keep coming during background playback, when
+ * JS timers are paused on Android) and by a JS timer in the foreground (iOS sends no time updates while paused).
  *
  * Stream resilience: a rejected Stream (403) is re-resolved once and continues at the same position;
  * a second rejection before playback has moved past that point is shown. A stale Stream is replaced
@@ -99,7 +114,63 @@ export function useWatchSession(videoId: string, startAt?: number): WatchSession
     errorDuringSwap: null as string | null,
     /** A re-resolve is in flight; further triggers wait for it. */
     reResolving: false,
+    /** The running Sleep Timer, current even before the state below re-renders. */
+    sleepTimer: null as SleepTimer | null,
+    /** Whether playback was under way (playing or buffering) at the last player event. */
+    active: false,
   });
+
+  const [sleepTimerState, setSleepTimerState] = useState<SleepTimer | null>(null);
+
+  const replaceSleepTimer = useCallback((timer: SleepTimer | null) => {
+    session.current.sleepTimer = timer;
+    setSleepTimerState(timer);
+  }, []);
+
+  /**
+   * Applies the Sleep Timer after a player event or a check: fades near the deadline, and once it has
+   * run out, pauses if playback was under way until now, or else ends quietly, so pressing play
+   * after it ran out while paused plays normally.
+   * Mid-swap the player's state belongs to no settled source, and the swap may play once it settles:
+   * the timer waits, keeping the state from before the swap, and the first event after it decides.
+   */
+  const runSleepTimer = useCallback(() => {
+    const s = session.current;
+    if (s.swapping || s.reResolving) return;
+    const wasActive = s.active;
+    const active = player.playing || player.status === 'loading';
+    s.active = active;
+    const timer = s.sleepTimer;
+    if (!timer || timer.videoId !== videoId) return;
+    const now = Date.now();
+    const outcome = sleepTimerTick(timer.deadline, now, now >= timer.deadline ? wasActive : active);
+    if (outcome.action === 'play') {
+      if (player.volume !== outcome.volume) player.volume = outcome.volume;
+      return;
+    }
+    replaceSleepTimer(null);
+    // A pause through the player, like a manual one: `playingChange` saves the Resume Position.
+    if (outcome.action === 'pause') player.pause();
+    player.volume = 1;
+  }, [player, videoId, replaceSleepTimer]);
+
+  const setSleepTimer = useCallback(
+    (minutes: number | null) => {
+      replaceSleepTimer(minutes === null ? null : { videoId, minutes, deadline: deadlineFor(minutes, Date.now()) });
+      player.volume = 1;
+    },
+    [player, videoId, replaceSleepTimer],
+  );
+
+  const sleepTimer: RunningSleepTimer | null = sleepTimerState?.videoId === videoId ? sleepTimerState : null;
+
+  // While a Sleep Timer runs, also check it in the foreground: iOS sends no time updates while paused.
+  const sleepTimerRunning = sleepTimer !== null;
+  useEffect(() => {
+    if (!sleepTimerRunning) return;
+    const interval = setInterval(runSleepTimer, SLEEP_TIMER_CHECK_MS);
+    return () => clearInterval(interval);
+  }, [sleepTimerRunning, runSleepTimer]);
 
   const save = useCallback((position: number) => {
     const s = session.current;
@@ -230,6 +301,7 @@ export function useWatchSession(videoId: string, startAt?: number): WatchSession
     if (!isPlaying) {
       // Mid-swap the player can report 0 before the seek; the known position is the real one.
       save(s.swapping ? s.position : player.currentTime);
+      runSleepTimer();
       return;
     }
     setEnded(null);
@@ -242,9 +314,12 @@ export function useWatchSession(videoId: string, startAt?: number): WatchSession
       player.pause();
       reResolve(false, true).catch((error: unknown) => streamFailed(error, 'resume'));
     }
+    // After the stale check, so a re-resolve that will play again defers the Sleep Timer.
+    runSleepTimer();
   });
 
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    runSleepTimer();
     const s = session.current;
     if (s.swapping) return;
     s.position = currentTime;
@@ -260,6 +335,7 @@ export function useWatchSession(videoId: string, startAt?: number): WatchSession
   });
 
   useEventListener(player, 'statusChange', ({ status, error }) => {
+    runSleepTimer();
     if (status !== 'error') return;
     const s = session.current;
     const message = error?.message ?? '';
@@ -313,6 +389,8 @@ export function useWatchSession(videoId: string, startAt?: number): WatchSession
     upNext: related[0] ?? null,
     qualityMode,
     setQualityMode,
+    sleepTimer,
+    setSleepTimer,
     retry: load.retry,
   };
 }

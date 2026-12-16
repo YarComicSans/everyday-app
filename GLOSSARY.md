@@ -99,3 +99,7 @@ _Avoid_: Finished, completed
 **Quality Mode**:
 The user's single, remembered playback quality preference, applied to every Video: Auto (adapts to the network), Data Saver (lowest available, at most 480p), or Best (highest available, at most the screen's resolution).
 _Avoid_: Resolution, quality setting
+
+**Sleep Timer**:
+A countdown, set on the Watch page for the current Video, that fades out and pauses playback when it runs out.
+_Avoid_: Timer, auto-stop, sleep mode

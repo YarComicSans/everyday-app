@@ -1,7 +1,8 @@
 import { useNetworkState } from 'expo-network';
 import { router } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/base/themed-text';
 import { ThemedView } from '@/base/themed-view';
@@ -20,6 +21,7 @@ const openWatch = (params: WatchParams) => router.push({ pathname: '/video/watch
 
 export default function VideoSearchScreen() {
   const history = useHistory();
+  const headerHeight = useHeaderHeight();
   const [text, setText] = useState('');
   // The submitted query; null shows History.
   const [query, setQuery] = useState<string | null>(null);
@@ -60,7 +62,8 @@ export default function VideoSearchScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.top}>
+      {/* iOS: the screen extends under the translucent header; on Android the header is opaque. */}
+      <View style={[styles.top, Platform.OS === 'ios' && { marginTop: headerHeight }]}>
         <SearchBox value={text} onChangeText={changeText} onSubmit={submit} disabled={offline} />
         {failure && <SearchFailure failure={failure} onRetry={results.retry} />}
       </View>
