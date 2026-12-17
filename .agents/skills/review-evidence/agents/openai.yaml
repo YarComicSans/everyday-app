@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Evidence"
+  short_description: "Requirement-by-requirement verdict from verification evidence"

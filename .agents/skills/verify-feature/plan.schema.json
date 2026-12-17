@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feature verification plan v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "spec",
+    "purpose",
+    "selectionReason",
+    "objectives",
+    "limitations",
+    "requiredCapabilities"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "spec": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "selectionReason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "objectives": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "instruction",
+          "expectedBehavior",
+          "sourceRef"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "instruction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "expectedBehavior": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "sourceRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expectText": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250
+            }
+          },
+          "allowVisual": {
+            "type": "boolean"
+          },
+          "requireVisual": {
+            "type": "boolean",
+            "description": "Completion must be a screenshot-backed visual assertion on every platform; requires allowVisual."
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "behavior",
+          "reason",
+          "essential"
+        ],
+        "properties": {
+          "behavior": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "essential": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "interactive_ui",
+          "structured_text",
+          "visual_assertion",
+          "deterministic_wait",
+          "temporal_measurement",
+          "audio_measurement",
+          "physical_device",
+          "independent_flow_reset",
+          "other"
+        ]
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "specSha256",
+        "contextSha256",
+        "contractSha256",
+        "platform"
+      ],
+      "properties": {
+        "specSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "contextSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "contractSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "platform": {
+          "enum": [
+            "android",
+            "ios",
+            "all"
+          ]
+        }
+      }
+    }
+  }
+}

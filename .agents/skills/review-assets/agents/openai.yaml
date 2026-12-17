@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Assets"
+  short_description: "Review changed UI texts, localization, screenshots and demo media"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Verify Feature"
+  short_description: "Derive and execute the shortest meaningful feature verification flow"

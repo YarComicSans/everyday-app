@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Standards"
+  short_description: "Review code with pinned rules, native checks, and audited semantic findings"

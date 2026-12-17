@@ -1,0 +1,3 @@
+interface:
+  display_name: "Update Review"
+  short_description: "Reassess an existing review and selectively refresh or repair its output"

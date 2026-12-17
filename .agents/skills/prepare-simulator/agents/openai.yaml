@@ -1,0 +1,3 @@
+interface:
+  display_name: "Prepare Simulator"
+  short_description: "Reserve, boot, install and launch build artifacts on local emulators/simulators"

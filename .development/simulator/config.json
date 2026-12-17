@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "description": "Everyday App local virtual-device profiles for Stage 2 (prepare-simulator). See discovery.md.",
+  "platforms": {
+    "android": {
+      "adapter": "android-emulator",
+      "description": "Existing designated AVD everyday_api36; adb from PATH, emulator from the Android SDK default location.",
+      "defaultProfile": "default",
+      "profiles": {
+        "default": {
+          "description": "Reuse the AVD if already running, otherwise cold-start it with its own saved state. Never wipes data.",
+          "device": {
+            "avd": "everyday_api36"
+          },
+          "constraints": {
+            "abis": [
+              "arm64-v8a"
+            ]
+          },
+          "timeouts": {
+            "bootSeconds": 300,
+            "installSeconds": 180,
+            "launchSeconds": 60,
+            "observeSeconds": 5,
+            "commandSeconds": 30
+          },
+          "emulatorArgs": [],
+          "setupHooks": [],
+          "runtime": {
+            "devServerRequired": false,
+            "notes": "Release APK embeds the Hermes bundle; no Metro."
+          },
+          "screenshot": true
+        }
+      }
+    },
+    "ios": {
+      "adapter": "ios-simulator",
+      "description": "Existing designated iPhone 17 Pro simulator on iOS 26.4 in the default device set.",
+      "defaultProfile": "default",
+      "profiles": {
+        "default": {
+          "description": "Reuse the simulator if booted, otherwise boot it headless via simctl. Never erases.",
+          "device": {
+            "udid": "860EAD8D-59F2-415F-B2BD-2A4E4D48E6A1"
+          },
+          "constraints": {
+            "minOSVersion": "16.4",
+            "archs": [
+              "arm64"
+            ]
+          },
+          "timeouts": {
+            "bootSeconds": 300,
+            "installSeconds": 180,
+            "launchSeconds": 60,
+            "observeSeconds": 5,
+            "commandSeconds": 30
+          },
+          "setupHooks": [],
+          "runtime": {
+            "devServerRequired": false,
+            "notes": "Release .app embeds main.jsbundle; no Metro."
+          },
+          "screenshot": true
+        }
+      }
+    }
+  },
+  "execution": {
+    "concurrentPlatforms": false,
+    "concurrencyReason": "Not established as safe: a cold emulator boot and a simulator boot on one host compete for memory and CPU, and no concurrent-boot evidence exists for this machine."
+  },
+  "validation": {
+    "ios": {
+      "default": {
+        "fingerprint": "3e1559b844ad1c6963745004a1a828f65259bd7da04ba2f44c2a662b3fe0076e",
+        "components": {
+          "procedure": "0c171fe711c94467e258e5250c003b1a5cda8fd7d5750fdfe04221262baa992a",
+          "toolchain": {
+            "xcode": "Xcode 26.4\nBuild version 17E192"
+          },
+          "device": {
+            "udid": "860EAD8D-59F2-415F-B2BD-2A4E4D48E6A1",
+            "deviceSet": "/Users/daniil.alekseev/Library/Developer/CoreSimulator/Devices",
+            "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+            "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-4",
+            "runtimeBuild": "23E244"
+          }
+        },
+        "runId": "stage2-implementation-04-repeat-ios",
+        "validatedAt": "2026-12-09T15:39:07.042Z"
+      }
+    },
+    "android": {
+      "default": {
+        "fingerprint": "7e0946058d353e2d6917970c738b4dd95fc37ce443c77ee8edc0383cf5040209",
+        "components": {
+          "procedure": "182dd2424853f4285ba03211752200835f7f2e8fe908e23acd5b8cc2f85af300",
+          "toolchain": {
+            "adb": "Android Debug Bridge version 1.0.41\nVersion 37.0.1-15733141",
+            "emulator": "Android emulator version 37.1.11.0 (build_id 15917651) (CL:N/A)"
+          },
+          "device": {
+            "avd": "everyday_api36",
+            "avdHome": "/Users/daniil.alekseev/.android/avd",
+            "abi.type": "arm64-v8a",
+            "image.sysdir.1": "system-images/android-36/google_apis/arm64-v8a/",
+            "target": "android-36",
+            "tag.id": "google_apis",
+            "hw.device.name": "pixel_8",
+            "configReadable": true
+          }
+        },
+        "runId": "stage2-android-validated-20261209-225352",
+        "validatedAt": "2026-12-09T21:54:00.397Z"
+      }
+    }
+  }
+}

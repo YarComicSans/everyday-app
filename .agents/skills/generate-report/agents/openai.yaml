@@ -1,0 +1,3 @@
+interface:
+  display_name: "Generate Report"
+  short_description: "Human actions and evidence-constrained verification report"
